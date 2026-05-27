@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>万能文件格式转换器 - XLS转PDF | 图片转换 | 文档转换</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"
+  onerror="var s=document.createElement('script');s.src='https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js';document.head.appendChild(s);"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"
+  onerror="var s=document.createElement('script');s.src='https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js';document.head.appendChild(s);"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"
+  onerror="var s=document.createElement('script');s.src='https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
+  onerror="var s=document.createElement('script');s.src='https://unpkg.com/jszip@3.10.1/dist/jszip.min.js';document.head.appendChild(s);"></script>
+<style>
+:root {
+  --bg: #0f172a; --surface: #1e293b; --surface2: #273449;
+  --border: #334155; --text: #e2e8f0; --text2: #94a3b8;
+  --accent: #6366f1; --accent2: #818cf8; --green: #22c55e; --red: #ef4444; --orange: #f59e0b;
+  --radius: 14px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5;
+}
+
+/* Hero */
+.hero{text-align:center;padding:36px 20px 24px;background:linear-gradient(135deg,#1e293b 0%,#0f172a 40%,#1a1040 100%);border-bottom:1px solid var(--border)}
+.hero h1{font-size:clamp(22px,5vw,36px);font-weight:800;background:linear-gradient(135deg,#818cf8,#6366f1,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero p{color:var(--text2);margin-top:6px;font-size:14px}
+
+/* Lib Status */
+.lib-status{display:flex;justify-content:center;gap:16px;margin-top:12px;font-size:11px;color:var(--text2)}
+.lib-status .lib-ok{color:var(--green)}
+.lib-status .lib-err{color:var(--red)}
+
+/* Steps */
+.steps-bar{display:flex;justify-content:center;align-items:center;gap:0;margin-bottom:20px}
+.step-item{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2)}
+.step-dot{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;background:var(--surface2);color:var(--text2);border:2px solid var(--border);transition:all .3s;flex-shrink:0}
+.step-dot.done{background:var(--green);color:#fff;border-color:var(--green)}
+.step-dot.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 0 12px rgba(99,102,241,.4)}
+.step-line{width:50px;height:2px;background:var(--border);flex-shrink:0}
+.step-line.done{background:var(--green)}
+.step-label{font-size:11px;white-space:nowrap}
+
+.container{max-width:920px;margin:0 auto;padding:20px 16px 60px}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px;margin-bottom:16px}
+.card-title{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.card-title .num{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+
+/* Category tabs */
+.cat-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.cat-tab{padding:9px 16px;border-radius:22px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;font-size:13px;font-weight:500;transition:all .2s;white-space:nowrap}
+.cat-tab:hover{border-color:var(--accent);color:var(--text)}
+.cat-tab.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+
+/* Format row */
+.fmt-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--surface2);border-radius:12px;padding:18px}
+.fmt-col{flex:1;min-width:140px}
+.fmt-col label{display:block;font-size:11px;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:1px}
+.fmt-sel{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;cursor:pointer;outline:none}
+.fmt-sel:focus{border-color:var(--accent)}
+.fmt-arrow{font-size:24px;color:var(--accent);flex-shrink:0;padding-top:16px}
+@media(max-width:600px){.fmt-row{flex-direction:column}.fmt-arrow{transform:rotate(90deg);padding-top:0;text-align:center}}
+
+/* Upload */
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:30px 16px;text-align:center;cursor:pointer;transition:all .3s;background:var(--surface2)}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:rgba(99,102,241,.06)}
+.upload-zone .up-big{font-size:38px;margin-bottom:8px}
+.upload-zone .up-main{color:var(--text2);font-size:14px}
+.upload-zone .up-main b{color:var(--accent2)}
+.upload-zone .up-sub{font-size:11px;color:var(--text2);margin-top:4px;opacity:.7}
+.upload-zone input{display:none}
+
+/* File chips */
+.file-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.file-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:18px;font-size:12px}
+.file-chip .rm{cursor:pointer;color:var(--text2);font-size:15px;line-height:1}
+.file-chip .rm:hover{color:var(--red)}
+.file-count{font-size:12px;color:var(--accent2);font-weight:600;white-space:nowrap}
+
+/* Options */
+.opt-row{display:flex;gap:18px;flex-wrap:wrap;padding:12px 16px;background:var(--surface2);border-radius:10px;margin-top:14px}
+.opt-row label{font-size:12px;color:var(--text2);white-space:nowrap}
+.opt-row select,.opt-row input{padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;outline:none}
+.opt-row select:focus{border-color:var(--accent)}
+
+/* Preview */
+.preview-block{margin-top:14px;display:none}
+.preview-block.show{display:block}
+.preview-title{font-size:12px;color:var(--text2);font-weight:600;margin-bottom:6px}
+.preview-box{max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+.preview-box table{width:100%;border-collapse:collapse;font-size:12px}
+.preview-box td,.preview-box th{padding:6px 10px;border:1px solid var(--border);text-align:left;white-space:nowrap}
+.preview-box th{background:var(--surface2);font-weight:600;position:sticky;top:0;z-index:1}
+.preview-box tr:hover td{background:rgba(99,102,241,.05)}
+.preview-box img{max-width:100%;max-height:260px;display:block;margin:0 auto}
+.preview-box pre{padding:12px;font-size:12px;white-space:pre-wrap;word-break:break-all;font-family:Consolas,'Courier New',monospace;margin:0}
+
+/* Progress */
+.progress-panel{margin-top:14px;padding:14px 18px;background:var(--surface2);border-radius:10px;display:none}
+.progress-panel.on{display:block}
+.progress-top{display:flex;justify-content:space-between;margin-bottom:7px;font-size:12px}
+.progress-pct{color:var(--accent2);font-weight:700}
+.progress-track{height:7px;background:var(--bg);border-radius:4px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;width:0;transition:width .4s}
+
+/* Result */
+.result-msg{margin-top:12px;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:500;display:none;align-items:center;gap:8px}
+.result-msg.ok{display:flex;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:#bbf7d0}
+.result-msg.err{display:flex;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fecaca}
+
+/* Buttons */
+.btn-row{display:flex;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid var(--border);flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:10px 22px;border-radius:10px;border:none;font-size:14px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
+.btn:active:not(:disabled){transform:scale(.97)}
+
+.btn-go{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:15px;padding:12px 32px;box-shadow:0 4px 14px rgba(99,102,241,.3)}
+.btn-go:hover:not(:disabled){box-shadow:0 6px 20px rgba(99,102,241,.45);transform:translateY(-1px)}
+
+.btn-del{background:transparent;border:1px solid var(--border);color:var(--text2)}
+.btn-del:hover:not(:disabled){border-color:var(--red);color:var(--red)}
+
+.btn-stop{background:var(--red);color:#fff}
+.btn-dl{background:var(--green);color:#fff;font-size:15px;padding:12px 32px;box-shadow:0 4px 14px rgba(34,197,94,.3)}
+.btn-dl:hover{box-shadow:0 6px 20px rgba(34,197,94,.45);transform:translateY(-1px)}
+
+/* Footer */
+.ft{text-align:center;padding:20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:16px}
+
+/* Spin */
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+
+/* Hidden render canvas for html2canvas */
+#renderStage{position:fixed;left:-9999px;top:0;z-index:-1}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1 style="background:linear-gradient(135deg,#f97316,#ea580c,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">桑杰甄选</h1>
+  <p>XLS 转 PDF · 图片互转 · 文档转换 · 50+ 格式 · 纯浏览器本地处理 · 完美支持中文</p>
+  <div class="lib-status" id="libStatus">
+    <span id="libXlsx">⏳ 表格引擎...</span>
+    <span id="libPdf">⏳ PDF引擎...</span>
+    <span id="libH2c">⏳ 渲染引擎...</span>
+    <span id="libZip">⏳ ZIP引擎...</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="steps-bar">
+    <div class="step-item"><div class="step-dot active" id="s1">1</div><span class="step-label">选格式</span></div>
+    <div class="step-line" id="sl1"></div>
+    <div class="step-item"><div class="step-dot" id="s2">2</div><span class="step-label">传文件</span></div>
+    <div class="step-line" id="sl2"></div>
+    <div class="step-item"><div class="step-dot" id="s3">3</div><span class="step-label">开始转换</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="num">1</span> 选择转换类型</div>
+    <div class="cat-tabs" id="catTabs"></div>
+    <div id="fmtArea"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="num">2</span> 上传文件 &amp; 转换</div>
+
+    <div class="upload-zone" id="dropZone">
+      <div class="up-big">📂</div>
+      <div class="up-main">拖放文件到此处，或 <b>点击选择文件</b></div>
+      <div class="up-sub" id="hintText">支持 .xlsx .xls .csv .ods · 单文件最大 50MB · 可批量</div>
+      <input type="file" id="fileIn" multiple>
+    </div>
+
+    <div class="file-chips" id="chipRow"></div>
+
+    <div class="opt-row" id="pdfOpts" style="display:none">
+      <label>方向: <select id="pdfOrient"><option value="portrait">纵向</option><option value="landscape">横向</option></select></label>
+      <label>纸张: <select id="pdfPaper"><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Letter</option><option value="legal">Legal</option></select></label>
+      <label>缩放: <select id="pdfScale"><option value="1">100%</option><option value="0.9">90%</option><option value="0.8" selected>80%</option><option value="0.7">70%</option><option value="0.6">60%</option></select></label>
+    </div>
+    <div class="opt-row" id="imgOpts" style="display:none">
+      <label>质量: <input type="range" id="imgQ" min="10" max="100" value="90" style="width:80px"> <span id="imgQV">90%</span></label>
+    </div>
+
+    <div class="preview-block" id="preview">
+      <div class="preview-title" id="previewTitle">📋 文件预览</div>
+      <div class="preview-box" id="previewBox"></div>
+    </div>
+
+    <div class="progress-panel" id="progPanel">
+      <div class="progress-top"><span id="progText">准备中...</span><span class="progress-pct" id="progPct">0%</span></div>
+      <div class="progress-track"><div class="progress-bar" id="progBar"></div></div>
+    </div>
+
+    <div class="result-msg" id="resultMsg"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-go" id="btnGo" disabled>🚀 开始转换</button>
+      <button class="btn btn-del" id="btnClear" style="display:none">🗑 清除文件</button>
+      <button class="btn btn-stop" id="btnStop" style="display:none">⏹ 取消</button>
+      <button class="btn btn-dl" id="btnDl" style="display:none">📥 下载结果</button>
+      <span class="btn-tip" id="btnTip"></span>
+    </div>
+  </div>
+</div>
+
+<div class="ft">万能文件格式转换器 · 纯前端处理 · 完美支持中英文 · 文件不上传服务器</div>
+<div class="toast-wrap" id="toastBox"></div>
+<div id="renderStage"></div>
+
+<script>
+(function boot() {
+  if (typeof XLSX === 'undefined' || typeof jspdf === 'undefined' || typeof html2canvas === 'undefined' || typeof JSZip === 'undefined') {
+    updateLibStatus();
+    setTimeout(boot, 250);
+    return;
+  }
+  updateLibStatus();
+  main();
+})();
+
+function updateLibStatus() {
+  setLib('libXlsx', '📊 表格引擎', typeof XLSX !== 'undefined');
+  setLib('libPdf',  '📕 PDF引擎',  typeof jspdf !== 'undefined');
+  setLib('libH2c',  '🎨 渲染引擎', typeof html2canvas !== 'undefined');
+  setLib('libZip',  '📦 ZIP引擎',  typeof JSZip !== 'undefined');
+}
+function setLib(id, label, ok) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = ok ? '<span class="lib-ok">✅ ' + label + ' 就绪</span>' : '<span class="lib-err">⏳ ' + label + ' 加载中...</span>';
+}
+
+function main() {
+  var $ = function(id) { return document.getElementById(id); };
+
+  var state = {
+    cat: 'spreadsheet', from: 'xlsx', to: 'pdf',
+    files: [], cancelled: false, resultBlobs: null
+  };
+
+  var cats = [
+    { id:'spreadsheet', icon:'📊', name:'表格 / Excel' },
+    { id:'image',       icon:'🖼', name:'图片' },
+    { id:'document',    icon:'📄', name:'文档 / 文本' },
+    { id:'data',        icon:'🔧', name:'数据格式' }
+  ];
+
+  var map = {
+    spreadsheet: {
+      froms: [{v:'xlsx',l:'Excel (.xlsx)'},{v:'xls',l:'Excel 97-2003 (.xls)'},{v:'csv',l:'CSV (.csv)'},{v:'ods',l:'OpenDocument (.ods)'}],
+      tos: [{v:'pdf',l:'📕 PDF (.pdf)'},{v:'xlsx',l:'📊 Excel (.xlsx)'},{v:'csv',l:'📋 CSV (.csv)'},{v:'html',l:'🌐 HTML (.html)'},{v:'json',l:'🔧 JSON (.json)'},{v:'txt',l:'📝 纯文本 (.txt)'},{v:'ods',l:'📊 OpenDocument (.ods)'}]
+    },
+    image: {
+      froms: [{v:'png',l:'PNG (.png)'},{v:'jpeg',l:'JPEG (.jpg)'},{v:'webp',l:'WebP (.webp)'},{v:'bmp',l:'BMP (.bmp)'},{v:'svg',l:'SVG (.svg)'},{v:'ico',l:'ICO (.ico)'}],
+      tos: [{v:'png',l:'PNG (.png)'},{v:'jpeg',l:'JPEG (.jpg)'},{v:'webp',l:'WebP (.webp)'},{v:'bmp',l:'BMP (.bmp)'},{v:'ico',l:'ICO (.ico)'}]
+    },
+    document: {
+      froms: [{v:'txt',l:'纯文本 (.txt)'},{v:'html',l:'HTML (.html)'},{v:'md',l:'Markdown (.md)'},{v:'csv',l:'CSV (.csv)'},{v:'json',l:'JSON (.json)'},{v:'xml',l:'XML (.xml)'}],
+      tos: [{v:'pdf',l:'📕 PDF (.pdf)'},{v:'txt',l:'纯文本 (.txt)'},{v:'html',l:'HTML (.html)'},{v:'md',l:'Markdown (.md)'},{v:'docx',l:'📄 Word (.docx)'}]
+    },
+    data: {
+      froms: [{v:'json',l:'JSON (.json)'},{v:'csv',l:'CSV (.csv)'},{v:'xml',l:'XML (.xml)'},{v:'yaml',l:'YAML (.yaml)'},{v:'xlsx',l:'Excel (.xlsx)'},{v:'sql',l:'SQL (.sql)'}],
+      tos: [{v:'json',l:'JSON (.json)'},{v:'csv',l:'CSV (.csv)'},{v:'xml',l:'XML (.xml)'},{v:'yaml',l:'YAML (.yaml)'},{v:'xlsx',l:'Excel (.xlsx)'},{v:'html',l:'HTML (.html)'},{v:'sql',l:'SQL (.sql)'},{v:'pdf',l:'📕 PDF (.pdf)'}]
+    }
+  };
+
+  // ===== 渲染 UI =====
+  function renderCats() {
+    $('catTabs').innerHTML = cats.map(function(c) {
+      return '<span class="cat-tab' + (c.id===state.cat?' on':'') + '" data-c="'+c.id+'">'+c.icon+' '+c.name+'</span>';
+    }).join('');
+  }
+
+  function renderFmt() {
+    var m = map[state.cat];
+    $('fmtArea').innerHTML =
+      '<div class="fmt-row">'+
+        '<div class="fmt-col"><label>从（源格式）</label><select class="fmt-sel" id="selFrom">'+ opts(m.froms, state.from) +'</select></div>'+
+        '<div class="fmt-arrow">➡</div>'+
+        '<div class="fmt-col"><label>到（目标格式）</label><select class="fmt-sel" id="selTo">'+ opts(m.tos, state.to) +'</select></div>'+
+      '</div>';
+    $('selFrom').addEventListener('change', function(){ state.from = this.value; resetFiles(); updateHint(); updateUI(); });
+    $('selTo').addEventListener('change', function(){ state.to = this.value; updateHint(); updateUI(); });
+    updateHint(); updateUI();
+  }
+
+  function opts(list, sel) {
+    return list.map(function(x){ return '<option value="'+x.v+'"'+(x.v===sel?' selected':'')+'>'+x.l+'</option>'; }).join('');
+  }
+
+  function updateHint() {
+    var m = map[state.cat];
+    $('hintText').textContent = '支持 ' + m.froms.map(function(x){return '.'+x.v;}).join(' ') + ' · 单文件最大 50MB · 可批量拖放';
+  }
+
+  function updateUI() {
+    $('pdfOpts').style.display = (state.to==='pdf') ? 'flex' : 'none';
+    $('imgOpts').style.display = (state.cat==='image') ? 'flex' : 'none';
+    var has = state.files.length > 0;
+    $('btnGo').disabled = !has;
+    $('btnClear').style.display = has ? 'inline-flex' : 'none';
+    $('btnTip').textContent = has ? '共 '+state.files.length+' 个文件，点击「开始转换」' : '请先选择文件';
+    updateSteps();
+  }
+
+  function updateSteps() {
+    var has = state.files.length > 0, done = state.resultBlobs !== null;
+    setDot('s1', true, false);
+    setDot('s2', has, !has);
+    $('sl1').className = 'step-line' + (has?' done':'');
+    if (done) { setDot('s3', true, false); $('sl2').className = 'step-line done'; }
+    else if (has) { setDot('s3', false, true); $('sl2').className = 'step-line'; }
+    else { setDot('s3', false, false); $('sl2').className = 'step-line'; }
+  }
+  function setDot(id, done, active) {
+    var el = $(id);
+    el.className = 'step-dot' + (done?' done':'') + (active?' active':'');
+  }
+
+  // ===== 事件 =====
+  function bind() {
+    $('catTabs').addEventListener('click', function(e) {
+      var t = e.target.closest('.cat-tab');
+      if (!t) return;
+      state.cat = t.dataset.c;
+      state.from = map[state.cat].froms[0].v;
+      state.to = map[state.cat].tos[0].v;
+      resetFiles();
+      renderCats(); renderFmt();
+    });
+
+    var zone = $('dropZone'), inp = $('fileIn');
+    zone.addEventListener('click', function(){ inp.click(); });
+    zone.addEventListener('dragover', function(e){ e.preventDefault(); zone.classList.add('dragover'); });
+    zone.addEventListener('dragleave', function(){ zone.classList.remove('dragover'); });
+    zone.addEventListener('drop', function(e){
+      e.preventDefault(); zone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+    });
+    inp.addEventListener('change', function(){
+      if (inp.files && inp.files.length) { addFiles(inp.files); inp.value = ''; }
+    });
+
+    $('btnGo').addEventListener('click', startConvert);
+    $('btnClear').addEventListener('click', resetFiles);
+    $('btnStop').addEventListener('click', function(){ state.cancelled = true; });
+    $('btnDl').addEventListener('click', downloadResult);
+
+    var q = $('imgQ');
+    if (q) q.addEventListener('input', function(){ $('imgQV').textContent = this.value+'%'; });
+  }
+
+  // ===== 文件处理 =====
+  function addFiles(list) {
+    var max = 50*1024*1024, added = 0;
+    for (var i=0; i<list.length; i++) {
+      var f = list[i];
+      if (f.size > max) { toast('"'+f.name+'" 超50MB，已跳过','err'); continue; }
+      if (state.files.find(function(x){ return x.name===f.name && x.size===f.size; })) continue;
+      state.files.push(f); added++;
+    }
+    renderChips(); updateUI(); hideResult();
+    if (added>0 && state.files.length>0) previewFirst();
+  }
+
+  function renderChips() {
+    var el = $('chipRow');
+    if (!state.files.length) { el.innerHTML=''; hidePreview(); return; }
+    var h = '<span class="file-count">📎 已选 '+state.files.length+' 个</span>';
+    for (var i=0; i<state.files.length; i++) {
+      var f = state.files[i], ext = (f.name.split('.').pop()||'').toLowerCase();
+      var icon = fileEmoji(ext);
+      var name = f.name.length>28 ? f.name.substring(0,25)+'...' : f.name;
+      h += '<span class="file-chip">'+icon+' '+esc(name)+'<span class="rm" data-i="'+i+'">✕</span></span>';
+    }
+    el.innerHTML = h;
+    el.querySelectorAll('.rm').forEach(function(b){
+      b.addEventListener('click', function(e){
+        e.stopPropagation();
+        state.files.splice(parseInt(b.dataset.i), 1);
+        state.resultBlobs = null;
+        $('btnDl').style.display = 'none';
+        hideResult(); renderChips(); updateUI();
+        if (state.files.length) previewFirst();
+      });
+    });
+  }
+
+  function fileEmoji(ext) {
+    var m={xlsx:'📊',xls:'📊',csv:'📋',ods:'📊',pdf:'📕',png:'🖼',jpg:'🖼',jpeg:'🖼',webp:'🖼',bmp:'🖼',svg:'🖼',ico:'🖼',gif:'🖼',txt:'📝',html:'🌐',md:'📘',json:'🔧',xml:'🔧',yaml:'🔧',yml:'🔧',sql:'🗄'};
+    return m[ext]||'📎';
+  }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  // ===== 预览 =====
+  function previewFirst() {
+    if (!state.files.length) return;
+    var f = state.files[0], ext = (f.name.split('.').pop()||'').toLowerCase();
+    var box = $('previewBox'), pre = $('preview'), ti = $('previewTitle');
+
+    if (['xlsx','xls','ods'].indexOf(ext)!==-1) {
+      var r = new FileReader();
+      r.onload = function(e){
+        try {
+          var wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+          var ws = wb.Sheets[wb.SheetNames[0]];
+          var rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+          var maxR=50, display=rows.slice(0,maxR);
+          var tbl='<table>';
+          for (var ri=0; ri<display.length; ri++) {
+            tbl+='<tr>';
+            var row=display[ri]||[];
+            for (var ci=0; ci<row.length; ci++) tbl+=(ri===0?'<th>':'<td>')+esc(String(row[ci]||''))+(ri===0?'</th>':'</td>');
+            tbl+='</tr>';
+          }
+          tbl+='</table>';
+          box.innerHTML=tbl;
+          ti.textContent='📋 预览: '+f.name+(rows.length>maxR?' (前'+maxR+'行/共'+rows.length+'行)':' ('+rows.length+'行)');
+          pre.classList.add('show');
+        }catch(err){ box.innerHTML='<p style="color:#f59e0b;padding:12px">预览失败: '+esc(err.message)+'</p>'; pre.classList.add('show'); }
+      };
+      r.readAsArrayBuffer(f);
+      return;
+    }
+    if (ext==='csv') {
+      var r2 = new FileReader();
+      r2.onload = function(e){
+        var lines = e.target.result.trim().split('\n').slice(0,50);
+        var tbl = '<table>';
+        lines.forEach(function(ln,i){
+          tbl+='<tr>';
+          ln.split(',').forEach(function(c){ tbl+=(i===0?'<th>':'<td>')+esc(c.trim())+(i===0?'</th>':'</td>'); });
+          tbl+='</tr>';
+        });
+        tbl+='</table>';
+        box.innerHTML=tbl; ti.textContent='📋 预览: '+f.name+' (CSV)'; pre.classList.add('show');
+      };
+      r2.readAsText(f);
+      return;
+    }
+    if (['png','jpg','jpeg','webp','bmp','gif','svg','ico'].indexOf(ext)!==-1) {
+      var url = URL.createObjectURL(f);
+      box.innerHTML='<img src="'+url+'" onload="URL.revokeObjectURL(this.src)">';
+      ti.textContent='🖼 预览: '+f.name; pre.classList.add('show');
+      return;
+    }
+    if (['txt','md','json','xml','yaml','yml','html','sql'].indexOf(ext)!==-1) {
+      var r3 = new FileReader();
+      r3.onload = function(e){
+        var t = e.target.result;
+        box.innerHTML='<pre>'+esc(t.length>6000?t.substring(0,6000)+'\n...(截断)':t)+'</pre>';
+        ti.textContent='📝 预览: '+f.name+' ('+fmtSize(f.size)+')'; pre.classList.add('show');
+      };
+      r3.readAsText(f);
+      return;
+    }
+    hidePreview();
+  }
+
+  function hidePreview() { $('preview').classList.remove('show'); $('previewBox').innerHTML=''; $('previewTitle').textContent='📋 文件预览'; }
+  function hideResult() { $('resultMsg').className='result-msg'; $('resultMsg').innerHTML=''; }
+
+  // ===== 重置 =====
+  function resetFiles() {
+    state.files = []; state.resultBlobs = null; state.cancelled = false;
+    $('fileIn').value = ''; $('btnDl').style.display = 'none'; $('btnStop').style.display = 'none';
+    hideResult(); hidePreview(); hideProgress(); renderChips(); updateUI();
+    $('btnGo').disabled = true;
+  }
+  function hideProgress() { $('progPanel').classList.remove('on'); }
+
+  // ===== 开始转换 =====
+  function startConvert() {
+    if (!state.files.length) { toast('请先添加文件','err'); return; }
+
+    state.cancelled = false; state.resultBlobs = null;
+    hideResult(); $('btnDl').style.display = 'none';
+    $('btnGo').disabled = true;
+    $('btnGo').innerHTML = '<span class="spin"></span> 转换中...';
+    $('btnStop').style.display = 'inline-flex';
+    $('btnClear').style.display = 'none'; $('btnTip').textContent = '';
+
+    var panel = $('progPanel'), bar = $('progBar'), txt = $('progText'), pct = $('progPct');
+    panel.classList.add('on'); bar.style.width='5%'; pct.textContent='5%'; txt.textContent='正在准备...';
+
+    var results=[], errors=[], total=state.files.length;
+
+    function next(i) {
+      if (state.cancelled) { txt.textContent='已取消'; finish(true); return; }
+      if (i>=total) { finish(false); return; }
+
+      var f = state.files[i];
+      var prog = 5 + Math.floor((i/total)*85);
+      bar.style.width=prog+'%'; pct.textContent=prog+'%';
+      txt.textContent='转换中: '+f.name+' ('+(i+1)+'/'+total+')';
+
+      doConvert(f).then(function(r){ results.push(r); next(i+1); })
+        .catch(function(err){ console.error(err); errors.push(f.name+': '+err.message); next(i+1); });
+    }
+
+    function finish(cancelled) {
+      panel.classList.remove('on');
+      if (cancelled) {
+        $('btnGo').disabled = (state.files.length===0);
+        $('btnGo').innerHTML = '🚀 开始转换';
+        $('btnStop').style.display = 'none';
+        $('btnClear').style.display = state.files.length>0 ? 'inline-flex' : 'none';
+        return;
+      }
+      bar.style.width='100%'; pct.textContent='100%';
+      $('btnGo').disabled = false; $('btnGo').innerHTML = '🔄 重新转换';
+      $('btnStop').style.display = 'none'; $('btnClear').style.display = 'inline-flex';
+
+      var msg = $('resultMsg');
+      if (results.length>0) {
+        state.resultBlobs = results;
+        $('btnDl').style.display = 'inline-flex';
+        if (results.length===1) {
+          downloadBlob(results[0].blob, results[0].filename);
+          msg.className='result-msg ok';
+          msg.innerHTML='✅ 已自动下载: '+results[0].filename;
+        } else {
+          msg.className='result-msg ok';
+          msg.innerHTML='✅ 成功转换 '+results.length+' 个文件，点击「📥 下载结果」打包下载';
+        }
+      }
+      if (errors.length>0) {
+        msg.className='result-msg err';
+        msg.innerHTML='⚠ '+errors.length+' 个失败: '+errors.slice(0,3).join('; ');
+        if (!results.length) $('btnDl').style.display = 'none';
+      }
+      updateSteps();
+    }
+    next(0);
+  }
+
+  function downloadResult() {
+    if (!state.resultBlobs || !state.resultBlobs.length) { toast('没有可下载的结果','err'); return; }
+    if (state.resultBlobs.length===1) {
+      downloadBlob(state.resultBlobs[0].blob, state.resultBlobs[0].filename);
+    } else {
+      var zip = new JSZip();
+      state.resultBlobs.forEach(function(r){ zip.file(r.filename, r.blob); });
+      zip.generateAsync({type:'blob'}).then(function(b){ downloadBlob(b,'converted_files.zip'); });
+    }
+    toast('下载已开始!','ok');
+  }
+
+  function downloadBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href=url; a.download=name;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+  }
+
+  // ===== 核心路由 =====
+  function doConvert(file) {
+    var fext = (file.name.split('.').pop()||'').toLowerCase();
+    var toExt = state.to, cat = state.cat;
+
+    if (cat==='spreadsheet' || ['xlsx','xls','ods','csv'].indexOf(fext)!==-1) {
+      if (toExt==='pdf') return xls2pdf_v2(file);
+      return xls2other(file, toExt);
+    }
+    if (cat==='image') return img2img(file, toExt);
+    if (toExt==='pdf') return txt2pdf_v2(file);
+    if (cat==='document'||cat==='data') return dataConv(file, toExt);
+    if (toExt==='docx') return txt2docx(file);
+    return Promise.reject(new Error('不支持: '+fext+' → '+toExt));
+  }
+
+  // ===== 新版：表格 → PDF（html2canvas 渲染，完美支持中文）=====
+  // ===== 表格 → PDF（逐页渲染，不切断行）=====
+  function xls2pdf_v2(file) {
+    return new Promise(function(resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          var wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+          var bn = file.name.replace(/\.[^.]+$/,'');
+          var orient = $('pdfOrient').value;
+          var paper = $('pdfPaper').value;
+          var doc = new jspdf.jsPDF({orientation: orient, unit: 'mm', format: paper});
+          var pw = doc.internal.pageSize.getWidth();
+          var ph = doc.internal.pageSize.getHeight();
+          var margin = 8;
+          var usableW = pw - 2*margin;
+          var usableH = ph - 2*margin;
+
+          // 收集所有 rows（按 sheet 分组）
+          var sheets = [];
+          for (var si = 0; si < wb.SheetNames.length; si++) {
+            var sn = wb.SheetNames[si];
+            var ws = wb.Sheets[sn];
+            var rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+            if (!rows || !rows.length) continue;
+            sheets.push({ name: sn, rows: rows });
+          }
+
+          if (!sheets.length) { reject(new Error('没有可转换的数据')); return; }
+
+          // 渲染单页 HTML → canvas 的辅助函数
+          function renderHTML(html, width) {
+            return new Promise(function(ok, fail) {
+              var stage = $('renderStage');
+              stage.innerHTML = '<div id="_pdfPage" style="background:#fff;padding:16px;width:'+width+'px;">' + html + '</div>';
+              setTimeout(function() {
+                html2canvas(document.getElementById('_pdfPage'), {
+                  scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false
+                }).then(function(canvas) {
+                  stage.innerHTML = '';
+                  ok(canvas);
+                }).catch(function(err) { stage.innerHTML = ''; fail(err); });
+              }, 150);
+            });
+          }
+
+          // 计算列宽（所有 sheet 统一）
+          function calcColWidths(rows, maxCols) {
+            var widths = [];
+            for (var ci = 0; ci < maxCols; ci++) {
+              var maxW = 4;
+              for (var ri = 0; ri < Math.min(rows.length, 200); ri++) {
+                var val = (rows[ri] && rows[ri][ci] !== undefined) ? String(rows[ri][ci]) : '';
+                var cw = 0;
+                for (var vi = 0; vi < val.length; vi++) {
+                  cw += (val.charCodeAt(vi) > 127) ? 2 : 1;
+                }
+                maxW = Math.max(maxW, cw);
+              }
+              widths.push(Math.min(maxW, 40));
+            }
+            return widths;
+          }
+
+          // 构建表格 HTML 片段（给定行范围）
+          function buildTableHTML(rows, colWidths, scale, startRow, endRow, includeHeader) {
+            var maxCols = colWidths.length;
+            var html = '<table style="border-collapse:collapse;font-size:13px;table-layout:fixed;border:2px solid #000;">';
+            html += '<colgroup>';
+            for (var ci = 0; ci < maxCols; ci++) {
+              html += '<col style="width:' + Math.round(colWidths[ci] * scale * 8) + 'px;">';
+            }
+            html += '</colgroup>';
+
+            // 表头
+            if (includeHeader && rows.length > 0) {
+              html += '<tr>';
+              var hdr = rows[0] || [];
+              for (var ci = 0; ci < maxCols; ci++) {
+                html += '<th style="border:1.5px solid #000;padding:7px 12px;background:#d9e2f0;font-weight:bold;text-align:left;color:#000;font-size:13px;">' + esc(hdr[ci] || '') + '</th>';
+              }
+              html += '</tr>';
+            }
+
+            var actualStart = Math.max(startRow, includeHeader ? 1 : 0);
+            for (var ri = actualStart; ri < endRow && ri < rows.length; ri++) {
+              html += '<tr>';
+              var row = rows[ri] || [];
+              for (var ci = 0; ci < maxCols; ci++) {
+                html += '<td style="border:1px solid #333;padding:6px 12px;text-align:left;background:#fff;color:#000;font-size:12px;">' + esc(row[ci] !== undefined ? String(row[ci]) : '') + '</td>';
+              }
+              html += '</tr>';
+            }
+            html += '</table>';
+            return html;
+          }
+
+          // 估算行高（mm）
+          var HEADER_EST_MM = 6;
+          var ROW_EST_MM = 4.8;
+
+          // 迭代处理
+          var allDone = Promise.resolve();
+          var firstPage = true;
+
+          for (var si = 0; si < sheets.length; si++) {
+            (function(sheet) {
+              allDone = allDone.then(function() {
+                var rows = sheet.rows;
+                var maxCols = 0;
+                for (var ri = 0; ri < rows.length; ri++) {
+                  if (Array.isArray(rows[ri]) && rows[ri].length > maxCols) maxCols = rows[ri].length;
+                }
+                if (!maxCols) return Promise.resolve();
+
+                var colWidths = calcColWidths(rows, maxCols);
+                var totalCharW = colWidths.reduce(function(a,b){return a+b;}, 0);
+                var scale = totalCharW > 160 ? 160 / totalCharW : 1;
+
+                // 渲染一个数据块：header + rows[start..end)
+                function renderBlock(startRow, rowsPerBlock) {
+                  var endRow = Math.min(startRow + rowsPerBlock, rows.length);
+                  var includeHdr = (startRow === 0); // only first block of each sheet has header
+                  var reservedForHeader = includeHdr ? HEADER_EST_MM : 0;
+                  var maxRows = Math.max(1, Math.floor((usableH - reservedForHeader) / ROW_EST_MM));
+                  var actualEnd = Math.min(startRow + maxRows, rows.length);
+                  var html = buildTableHTML(rows, colWidths, scale, startRow, actualEnd, includeHdr);
+
+                  var fullHtml = '<div style="font-family:\'Microsoft YaHei\',\'PingFang SC\',\'SimHei\',sans-serif;">';
+                  if (includeHdr) {
+                    fullHtml += '<div style="font-size:18px;font-weight:bold;color:#000;margin-bottom:10px;">' + esc(sheet.name) + '</div>';
+                  }
+                  fullHtml += html + '</div>';
+
+                  var containerW = Math.round(Math.min(totalCharW * scale * 8, 1200));
+                  return renderHTML(fullHtml, containerW).then(function(canvas) {
+                    // Canvas → PDF image
+                    var cssW = canvas.width / 2;
+                    var cssH = canvas.height / 2;
+                    var mmW = cssW * 0.2646;
+                    var mmH = cssH * 0.2646;
+                    var fitScale = Math.min(usableW / mmW, 1);
+                    var drawW = mmW * fitScale;
+                    var drawH = mmH * fitScale;
+
+                    if (!firstPage) doc.addPage();
+                    firstPage = false;
+
+                    // If this block still too tall for one page, split the canvas
+                    if (drawH <= usableH + 2) {
+                      doc.addImage(canvas.toDataURL('image/png'), 'PNG', margin, margin, drawW, drawH);
+                    } else {
+                      // Emergency: this block is still too tall, slice it
+                      var pagesNeeded = Math.ceil(drawH / usableH);
+                      for (var p = 0; p < pagesNeeded; p++) {
+                        if (p > 0) doc.addPage();
+                        var srcY = (p * usableH) / fitScale;
+                        var srcH = Math.min(usableH / fitScale, mmH - srcY);
+                        var srcYPx = Math.floor(srcY / 0.2646 * 2);
+                        var srcHPx = Math.floor(srcH / 0.2646 * 2);
+                        var slice = document.createElement('canvas');
+                        slice.width = canvas.width;
+                        slice.height = srcHPx;
+                        slice.getContext('2d').drawImage(canvas, 0, srcYPx, canvas.width, srcHPx, 0, 0, canvas.width, srcHPx);
+                        doc.addImage(slice.toDataURL('image/png'), 'PNG', margin, margin, drawW, srcH * fitScale);
+                      }
+                    }
+
+                    // Next block
+                    if (actualEnd < rows.length) {
+                      return renderBlock(actualEnd, maxRows);
+                    }
+                    return Promise.resolve();
+                  });
+                }
+
+                return renderBlock(0, 0);
+              });
+            })(sheets[si]);
+          }
+
+          allDone.then(function() {
+            resolve({blob: doc.output('blob'), filename: bn + '.pdf'});
+          }).catch(function(err) {
+            reject(new Error('渲染失败: ' + err.message));
+          });
+
+        } catch(err) {
+          reject(new Error('表格转PDF失败: ' + err.message));
+        }
+      };
+      reader.onerror = function() { reject(new Error('读取文件失败')); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  // ===== 新版：文本 → PDF（html2canvas 渲染，支持中文）=====
+  function txt2pdf_v2(file) {
+    return new Promise(function(resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          var text = e.target.result;
+          var bn = file.name.replace(/\.[^.]+$/,'');
+
+          // Put text in a styled div
+          var stage = $('renderStage');
+          stage.innerHTML = '<div id="_pdfRender" style="background:#fff;padding:20px;width:700px;font-family:\'Microsoft YaHei\',\'PingFang SC\',\'SimHei\',sans-serif;font-size:14px;line-height:1.8;white-space:pre-wrap;word-break:break-all;color:#000;">' + esc(text) + '</div>';
+
+          setTimeout(function() {
+            html2canvas(document.getElementById('_pdfRender'), {
+              scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false
+            }).then(function(canvas) {
+              stage.innerHTML = '';
+
+              var imgData = canvas.toDataURL('image/png');
+              var orient = $('pdfOrient').value;
+              var paper = $('pdfPaper').value;
+              var doc = new jspdf.jsPDF({orientation: orient, unit: 'mm', format: paper});
+              var pw = doc.internal.pageSize.getWidth();
+              var ph = doc.internal.pageSize.getHeight();
+              var margin = 8;
+              var usableW = pw - 2*margin;
+              var usableH = ph - 2*margin;
+
+              var cssW = canvas.width / 2;
+              var cssH = canvas.height / 2;
+              var mmW = cssW * 0.2646;
+              var mmH = cssH * 0.2646;
+              var fitScale = usableW / mmW;
+              var finalW = mmW * fitScale;
+              var finalH = mmH * fitScale;
+
+              if (finalH <= usableH) {
+                doc.addImage(imgData, 'PNG', margin, margin, finalW, finalH);
+              } else {
+                var pagesNeeded = Math.ceil(finalH / usableH);
+                for (var p = 0; p < pagesNeeded; p++) {
+                  if (p > 0) doc.addPage();
+                  var srcY = (p * usableH) / fitScale;
+                  var srcH = Math.min(usableH / fitScale, mmH - srcY);
+
+                  var sliceCanvas = document.createElement('canvas');
+                  var sliceCtx = sliceCanvas.getContext('2d');
+                  var srcYPx = Math.floor(srcY / 0.2646 * 2);
+                  var srcHPx = Math.floor(srcH / 0.2646 * 2);
+                  sliceCanvas.width = canvas.width;
+                  sliceCanvas.height = srcHPx;
+                  sliceCtx.drawImage(canvas, 0, srcYPx, canvas.width, srcHPx, 0, 0, canvas.width, srcHPx);
+
+                  doc.addImage(sliceCanvas.toDataURL('image/png'), 'PNG', margin, margin, finalW, srcH * fitScale);
+                }
+              }
+
+              resolve({blob: doc.output('blob'), filename: bn + '.pdf'});
+            }).catch(function(err) {
+              stage.innerHTML = '';
+              reject(new Error('渲染失败: ' + err.message));
+            });
+          }, 200);
+        } catch(err) {
+          reject(new Error('文本转PDF失败: ' + err.message));
+        }
+      };
+      reader.onerror = function() { reject(new Error('读取失败')); };
+      reader.readAsText(file);
+    });
+  }
+
+  // ===== 表格 → 其他格式 =====
+  function xls2other(file, toExt) {
+    return new Promise(function(resolve, reject) {
+      var r = new FileReader();
+      r.onload = function(e) {
+        try {
+          var wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+          var bn = file.name.replace(/\.[^.]+$/,''), out, mime;
+          switch(toExt) {
+            case 'xlsx': out=XLSX.write(wb,{bookType:'xlsx',type:'array'}); mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; break;
+            case 'csv': out='﻿'+XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]); mime='text/csv;charset=utf-8'; break;
+            case 'html':
+              var ws=wb.Sheets[wb.SheetNames[0]];
+              out='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+bn+'</title><style>table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px}th{background:#f5f5f5}</style></head><body>'+XLSX.utils.sheet_to_html(ws)+'</body></html>';
+              mime='text/html'; break;
+            case 'json': out=JSON.stringify(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]),null,2); mime='application/json'; break;
+            case 'txt': out=XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]); mime='text/plain'; break;
+            case 'ods': out=XLSX.write(wb,{bookType:'ods',type:'array'}); mime='application/vnd.oasis.opendocument.spreadsheet'; break;
+            default: return reject(new Error('不支持的输出: '+toExt));
+          }
+          resolve({blob:new Blob([out],{type:mime}),filename:bn+'.'+toExt});
+        } catch(err) { reject(new Error('转换失败: '+err.message)); }
+      };
+      r.onerror=function(){reject(new Error('读取失败'));};
+      r.readAsArrayBuffer(file);
+    });
+  }
+
+  // ===== 图片转换 =====
+  function img2img(file, toExt) {
+    return new Promise(function(resolve, reject) {
+      var r = new FileReader();
+      r.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+          try {
+            var bn=file.name.replace(/\.[^.]+$/,''), isSvg=file.name.toLowerCase().endsWith('.svg');
+            if (isSvg && toExt==='svg') { resolve({blob:new Blob([e.target.result],{type:'image/svg+xml'}),filename:bn+'.svg'}); return; }
+            if (toExt==='svg') {
+              var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+img.naturalWidth+'" height="'+img.naturalHeight+'"><image href="'+e.target.result+'" width="'+img.naturalWidth+'" height="'+img.naturalHeight+'"/></svg>';
+              resolve({blob:new Blob([svg],{type:'image/svg+xml'}),filename:bn+'.svg'}); return;
+            }
+            var cv=document.createElement('canvas'); cv.width=img.naturalWidth; cv.height=img.naturalHeight;
+            cv.getContext('2d').drawImage(img,0,0);
+            var q=parseInt($('imgQ').value)/100;
+            var mm={png:'image/png',jpeg:'image/jpeg',jpg:'image/jpeg',webp:'image/webp',bmp:'image/bmp',ico:'image/png'};
+            cv.toBlob(function(b){if(!b){reject(new Error('画布导出失败'));return;}resolve({blob:b,filename:bn+'.'+toExt});}, mm[toExt]||'image/png', q);
+          } catch(err) { reject(new Error('图片转换失败: '+err.message)); }
+        };
+        img.onerror=function(){reject(new Error('无法加载图片'));};
+        img.src=e.target.result;
+      };
+      r.onerror=function(){reject(new Error('读取失败'));};
+      r.readAsDataURL(file);
+    });
+  }
+
+  // ===== 数据互转 =====
+  function dataConv(file, toExt) {
+    return new Promise(function(resolve, reject) {
+      var r = new FileReader();
+      r.onload = function(e) {
+        try {
+          var text=e.target.result, bn=file.name.replace(/\.[^.]+$/,'');
+          var fext=(file.name.split('.').pop()||'').toLowerCase();
+          var parsed;
+          if (fext==='json') parsed=JSON.parse(text);
+          else if (fext==='csv') parsed=parseCSV(text);
+          else if (fext==='xml') parsed={xmlContent:text};
+          else if (fext==='yaml'||fext==='yml') parsed=parseYAML(text);
+          else parsed=text;
+
+          var out, mime;
+          switch(toExt) {
+            case 'json': out=(typeof parsed==='object'&&parsed!==null)?JSON.stringify(parsed,null,2):JSON.stringify({content:parsed},null,2); mime='application/json'; break;
+            case 'csv': out=toCSV(parsed); mime='text/csv;charset=utf-8'; break;
+            case 'xml': out=toXML(parsed); mime='application/xml'; break;
+            case 'yaml':case 'yml': out=toYAML(parsed); mime='text/yaml'; break;
+            case 'html': out=toHTML(parsed); mime='text/html'; break;
+            case 'txt':case 'md': out=(typeof parsed==='string')?parsed:JSON.stringify(parsed,null,2); mime='text/plain'; break;
+            case 'sql': out=toSQL(parsed); mime='text/sql'; break;
+            case 'xlsx': resolve(dataToXlsx(parsed,bn)); return;
+            default: out=JSON.stringify(parsed,null,2); mime='application/json';
+          }
+          resolve({blob:new Blob([out],{type:mime}),filename:bn+'.'+toExt});
+        } catch(err) { reject(new Error('数据转换失败: '+err.message)); }
+      };
+      r.onerror=function(){reject(new Error('读取失败'));};
+      r.readAsText(file);
+    });
+  }
+
+  function txt2docx(file) {
+    return new Promise(function(resolve, reject) {
+      var r = new FileReader();
+      r.onload = function(e) {
+        var bn=file.name.replace(/\.[^.]+$/,'');
+        var h='<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:Calibri,\'Microsoft YaHei\',sans-serif;font-size:11pt;line-height:1.5;margin:72pt}pre{white-space:pre-wrap}</style></head><body><pre>'+esc(e.target.result)+'</pre></body></html>';
+        resolve({blob:new Blob([h],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),filename:bn+'.docx'});
+      };
+      r.onerror=function(){reject(new Error('读取失败'));};
+      r.readAsText(file);
+    });
+  }
+
+  function dataToXlsx(data, bn) {
+    var rows=[];
+    if (Array.isArray(data)&&data.length>0&&typeof data[0]==='object'&&!Array.isArray(data[0])) {
+      var hdrs=Object.keys(data[0]); rows.push(hdrs);
+      data.forEach(function(it){rows.push(hdrs.map(function(h){return it[h]!==undefined?it[h]:'';}));});
+    } else if (Array.isArray(data)) { rows=data; }
+    else if (typeof data==='object'&&data!==null) { rows=[['Key','Value']]; for(var k in data){if(data.hasOwnProperty(k))rows.push([k,typeof data[k]==='object'?JSON.stringify(data[k]):data[k]]);} }
+    else { rows=[[String(data)]]; }
+    var ws=XLSX.utils.aoa_to_sheet(rows), wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'Data');
+    return {blob:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename:bn+'.xlsx'};
+  }
+
+  // ===== 解析器 =====
+  function parseCSV(t) {
+    var ls=t.trim().split('\n').filter(function(l){return l.trim();});
+    if (ls.length<2) return ls.map(function(l){return l.split(',');});
+    var hd=ls[0].split(',');
+    return ls.slice(1).map(function(l){var v=l.split(','),o={};hd.forEach(function(h,i){o[h.trim()]=(v[i]||'').trim();});return o;});
+  }
+  function parseYAML(t) {
+    var o={};
+    t.split('\n').forEach(function(l){var m=l.match(/^(\s*)([\w-]+):\s*(.*)$/);if(m){var k=m[2],v=m[3].trim();if(v==='true')v=true;else if(v==='false')v=false;else if(/^-?\d+$/.test(v))v=parseInt(v);else if(/^-?\d+\.\d+$/.test(v))v=parseFloat(v);o[k]=v;}});
+    return o;
+  }
+  function toCSV(d) {
+    if (Array.isArray(d)&&d.length>0) {
+      if (typeof d[0]==='object'&&!Array.isArray(d[0])) {
+        var hd=Object.keys(d[0]);
+        return '﻿'+hd.join(',')+'\n'+d.map(function(r){return hd.map(function(h){var sv=String(r[h]!==undefined?r[h]:'');return sv.indexOf(',')!==-1?'"'+sv+'"':sv;}).join(',');}).join('\n');
+      }
+      return d.map(function(r){return(Array.isArray(r)?r:[r]).join(',');}).join('\n');
+    }
+    return String(d);
+  }
+  function toXML(d) {
+    if (typeof d==='object'&&d!==null&&!Array.isArray(d)){var ks=Object.keys(d).map(function(k){return'  <'+k+'>'+esc(String(d[k]))+'</'+k+'>';}).join('\n');return'<?xml version="1.0" encoding="UTF-8"?>\n<root>\n'+ks+'\n</root>';}
+    return'<?xml version="1.0" encoding="UTF-8"?>\n<root>'+esc(String(d))+'</root>';
+  }
+  function toYAML(d) {
+    if (typeof d==='object'&&d!==null&&!Array.isArray(d)){return Object.keys(d).map(function(k){var v=d[k];return k+': '+(typeof v==='string'?'"'+v+'"':v);}).join('\n');}
+    return'content: "'+String(d)+'"';
+  }
+  function toHTML(d) {
+    if (Array.isArray(d)&&d.length>0&&typeof d[0]==='object'&&!Array.isArray(d[0])){
+      var hd=Object.keys(d[0]),thead='<tr>'+hd.map(function(h){return'<th>'+esc(h)+'</th>';}).join('')+'</tr>';
+      var tbody=d.map(function(r){return'<tr>'+hd.map(function(h){return'<td>'+esc(String(r[h]!==undefined?r[h]:''))+'</td>';}).join('')+'</tr>';}).join('');
+      return'<!DOCTYPE html><html><head><meta charset="UTF-8"><style>table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 12px}th{background:#f0f0f0}</style></head><body><table>'+thead+tbody+'</table></body></html>';
+    }
+    return'<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body><pre>'+esc(JSON.stringify(d,null,2))+'</pre></body></html>';
+  }
+  function toSQL(d) {
+    if (Array.isArray(d)&&d.length>0&&typeof d[0]==='object'){
+      var hd=Object.keys(d[0]),vals=d.map(function(r){return'('+hd.map(function(h){var v=r[h];if(v===null||v===undefined)return'NULL';if(typeof v==='number')return String(v);return"'"+String(v).replace(/'/g,"''")+"'";}).join(', ')+')';}).join(',\n');
+      return'CREATE TABLE data (\n  '+hd.map(function(h){return h+' TEXT';}).join(',\n  ')+'\n);\n\nINSERT INTO data ('+hd.join(', ')+') VALUES\n'+vals+';';
+    }
+    return'-- 无法转换为SQL';
+  }
+
+  function fmtSize(b) { return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB'; }
+
+  // ===== Toast =====
+  function toast(msg, type) {
+    var c=$('toastBox'), el=document.createElement('div');
+    el.className='toast '+(type||'ok'); el.textContent=msg; c.appendChild(el);
+    setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},3000);
+  }
+
+  // ===== 启动 =====
+  renderCats(); renderFmt(); bind(); updateUI();
+}
+</script>
+</body>
+</html>
